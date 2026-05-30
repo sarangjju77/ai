@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>파워컨텐츠 매출 데이터 처리</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #f6f8fd 0%, #f1f5f9 100%);
+            margin: 0;
+            padding: 40px 20px;
+            color: #333;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            padding: 40px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        h1 {
+            text-align: center;
+            color: #1e293b;
+            font-weight: 700;
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+            letter-spacing: -0.5px;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 40px;
+            font-size: 1.05rem;
+        }
+        .upload-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+        .upload-box {
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 24px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: #f8fafc;
+            position: relative;
+        }
+        .upload-box:hover {
+            border-color: #6366f1;
+            background: #f1f5f9;
+            transform: translateY(-2px);
+        }
+        .upload-box label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #475569;
+            font-size: 1.1rem;
+        }
+        .upload-box input[type="file"] {
+            display: block;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 240px;
+            color: #64748b;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        .upload-box input[type="file"]::file-selector-button {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            background: #e2e8f0;
+            color: #334155;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-right: 10px;
+        }
+        .upload-box input[type="file"]::file-selector-button:hover {
+            background: #cbd5e1;
+        }
+        .btn-process {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 18px;
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+        }
+        .btn-process:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(99, 102, 241, 0.4);
+        }
+        .btn-process:active {
+            transform: translateY(1px);
+        }
+        
+        #errorBox {
+            display: none;
+            margin-top: 20px;
+            padding: 15px 20px;
+            background-color: #fee2e2;
+            border-left: 5px solid #ef4444;
+            color: #b91c1c;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .table-container {
+            margin-top: 50px;
+            overflow-x: auto;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            background: white;
+            border: 1px solid #e2e8f0;
+            display: none;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 14px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: right;
+            white-space: nowrap;
+            font-size: 0.95rem;
+        }
+        th:nth-child(1), td:nth-child(1),
+        th:nth-child(2), td:nth-child(2),
+        th:nth-child(3), td:nth-child(3),
+        th:nth-child(4), td:nth-child(4),
+        th:nth-child(5), td:nth-child(5),
+        th:last-child, td:last-child {
+            text-align: left;
+        }
+        th {
+            background: #f8fafc;
+            font-weight: 600;
+            color: #334155;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid #cbd5e1;
+        }
+        tr:hover td {
+            background-color: #f1f5f9;
+        }
+        tr.highlight-yellow td {
+            background-color: #fef08a !important; 
+            color: #854d0e;
+        }
+        tr.total-row td {
+            background-color: #f8fafc !important;
+            font-weight: 700;
+            color: #0f172a;
+            position: sticky;
+            bottom: 0;
+            border-top: 2px solid #cbd5e1;
+            z-index: 10;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 25px;
+            color: #4f46e5;
+            font-weight: 600;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .actions-row {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+        .export-btn {
+            display: none;
+            padding: 12px 24px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+            transition: all 0.2s;
+            font-size: 1rem;
+        }
+        .export-btn:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(16, 185, 129, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>파워컨텐츠 매출 리포트 자동 생성기</h1>
+    <p class="subtitle">3개의 로데이터 파일을 업로드하고 처리 버튼을 눌러주세요. (Excel, CSV 모두 지원)</p>
+    
+    <div class="upload-grid">
+        <div class="upload-box">
+            <label for="salesRaw">1. 매출 로데이터</label>
+            <input type="file" id="salesRaw" accept=".csv, .xlsx, .xls, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel">
+        </div>
+        <div class="upload-box">
+            <label for="agentRaw">2. 마케터 매핑 데이터</label>
+            <input type="file" id="agentRaw" accept=".csv, .xlsx, .xls, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel">
+        </div>
+        <div class="upload-box">
+            <label for="transferRaw">3. 피이관 데이터</label>
+            <input type="file" id="transferRaw" accept=".csv, .xlsx, .xls, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel">
+        </div>
+    </div>
+    
+    <button class="btn-process" id="processBtn" onclick="processData()">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        데이터 처리하기
+    </button>
+    
+    <div id="errorBox"></div>
+    <div class="loading" id="loadingIndicator">데이터를 분석하고 있습니다. 잠시만 기다려주세요...</div>
+    
+    <div class="actions-row">
+        <button class="export-btn" id="exportBtn" onclick="exportExcel()">
+            <svg style="vertical-align: middle; margin-right: 5px;" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            엑셀로 다운로드
+        </button>
+    </div>
+
+    <div class="table-container" id="tableContainer">
+        <table id="resultTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 엑셀 및 CSV 파일 읽기 헬퍼 (EUC-KR 한글 깨짐 완벽 방지)
+    function readExcelFile(file) {
+        return new Promise((resolve, reject) => {
+            const ext = file.name.split('.').pop().toLowerCase();
+            
+            if (ext === 'csv') {
+                // CSV 파일인 경우 한글(EUC-KR) 인코딩으로 텍스트를 읽어옵니다.
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const text = e.target.result;
+                        // SheetJS를 이용해 텍스트 문자열 포맷의 CSV를 파싱합니다.
+                        const workbook = XLSX.read(text, {type: 'string'});
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        const json = XLSX.utils.sheet_to_json(worksheet, {defval: ""});
+                        resolve(json);
+                    } catch (err) {
+                        reject(new Error("CSV 파일을 읽는 중 오류가 발생했습니다: " + err.message));
+                    }
+                };
+                reader.onerror = () => reject(new Error("파일 읽기 실패"));
+                // 윈도우 환경에서 저장된 CSV는 대부분 euc-kr(또는 cp949) 입니다.
+                reader.readAsText(file, 'euc-kr');
+            } else {
+                // 엑셀(.xlsx) 파일인 경우 ArrayBuffer로 읽습니다.
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        const json = XLSX.utils.sheet_to_json(worksheet, {defval: ""});
+                        resolve(json);
+                    } catch (err) {
+                        reject(new Error("엑셀 파일을 파싱하는 중 오류가 발생했습니다: " + err.message));
+                    }
+                };
+                reader.onerror = () => reject(new Error("파일 읽기 실패"));
+                reader.readAsArrayBuffer(file);
+            }
+        });
+    }
+
+    // 메인 프로세스 로직
+    async function processData() {
+        const errorBox = document.getElementById('errorBox');
+        errorBox.style.display = 'none';
+        
+        const salesFile = document.getElementById('salesRaw').files[0];
+        const agentFile = document.getElementById('agentRaw').files[0];
+        const transferFile = document.getElementById('transferRaw').files[0];
+
+        if (!salesFile || !agentFile || !transferFile) {
+            showError("3개의 데이터(매출, 마케터, 피이관) 파일을 모두 업로드해주세요.");
+            return;
+        }
+
+        document.getElementById('loadingIndicator').style.display = 'block';
+        document.getElementById('tableContainer').style.display = 'none';
+        document.getElementById('exportBtn').style.display = 'none';
+
+        try {
+            // 병렬로 모든 파일 읽기
+            const [salesRaw, agentRaw, transferRaw] = await Promise.all([
+                readExcelFile(salesFile),
+                readExcelFile(agentFile),
+                readExcelFile(transferFile)
+            ]);
+
+            // 4. 마케터 매핑 딕셔너리 생성
+            const agentMap = {};
+            agentRaw.forEach(row => {
+                const agentId = String(row['담당 에이전트 ID'] || '').trim();
+                const name = String(row['소속 관리 계정 이름'] || '').trim();
+                if (agentId !== "" && agentId !== "undefined") {
+                    if (!agentMap[agentId]) {
+                        agentMap[agentId] = name;
+                    } else {
+                        // 이름 길이가 가장 긴 것으로 덮어쓰기
+                        if (name.length > agentMap[agentId].length) {
+                            agentMap[agentId] = name;
+                        }
+                    }
+                }
+            });
+
+            // 5. 피이관 대조용 ID 추출 (Set 자료구조 활용)
+            const transferCustIds = new Set();
+            const transferAcctIds = new Set();
+            transferRaw.forEach(row => {
+                const custId = parseFloat(row['광고주ID']);
+                if (!isNaN(custId)) transferCustIds.add(Math.floor(custId));
+                
+                const acctId = parseFloat(row['네이버광고계정ID']);
+                if (!isNaN(acctId)) transferAcctIds.add(Math.floor(acctId));
+            });
+
+            // 1. & 2. 매출 데이터 정리 및 필터링
+            if (!salesRaw || salesRaw.length === 0) {
+                throw new Error("매출 데이터의 내용이 비어있거나 읽을 수 없습니다.");
+            }
+            
+            // 데이터 키값 중 파워컨텐츠가 포함된 컬럼 필터링
+            const rawKeys = Object.keys(salesRaw[0] || {});
+            const pwrCols = rawKeys.map(k => String(k).trim()).filter(k => k.includes('파워컨텐츠'));
+            
+            if(pwrCols.length === 0) {
+                throw new Error("매출 데이터(1번 파일)에 '파워컨텐츠'가 포함된 컬럼을 찾을 수 없습니다. 파일의 1번째 행이 컬럼명(헤더)인지 확인해주세요.");
+            }
+
+            const baseCols = ['에이전트ID', '광고주ID', '광고계정 CustomerID', '광고계정 AdAccontNo', '광고주명'];
+            const finalCols = [...baseCols, ...pwrCols, '파워컨텐츠_광고주별합계', '마케터'];
+
+            // 총합계를 저장할 객체 초기화
+            const sumsTotal = {};
+            pwrCols.forEach(col => sumsTotal[col] = 0);
+            sumsTotal['파워컨텐츠_광고주별합계'] = 0;
+
+            const processedData = [];
+
+            // 행별 데이터 가공
+            salesRaw.forEach(row => {
+                const normRow = {};
+                // 공백 제거 키 매핑
+                Object.keys(row).forEach(k => { 
+                    normRow[String(k).trim()] = row[k]; 
+                });
+
+                let pwrSum = 0;
+                pwrCols.forEach(col => {
+                    // 숫자 내의 콤마(,) 등 문자 예외 처리
+                    let valStr = String(normRow[col] || '0').replace(/,/g, '').trim();
+                    const val = parseFloat(valStr);
+                    if (!isNaN(val)) pwrSum += val;
+                });
+
+                // 합계가 0보다 큰 경우에만 데이터셋에 추가
+                if (pwrSum > 0) {
+                    const newRow = {};
+                    baseCols.forEach(col => newRow[col] = normRow[col] || "");
+                    
+                    pwrCols.forEach(col => {
+                        let valStr = String(normRow[col] || '0').replace(/,/g, '').trim();
+                        const val = parseFloat(valStr);
+                        newRow[col] = isNaN(val) ? 0 : val;
+                    });
+                    
+                    newRow['파워컨텐츠_광고주별합계'] = pwrSum;
+                    newRow['마케터'] = agentMap[String(newRow['에이전트ID']).trim()] || "";
+                    
+                    processedData.push(newRow);
+                    
+                    // 총합계 누적
+                    pwrCols.forEach(col => sumsTotal[col] += newRow[col]);
+                    sumsTotal['파워컨텐츠_광고주별합계'] += pwrSum;
+                }
+            });
+
+            if(processedData.length === 0) {
+                throw new Error("모든 매출 데이터를 처리한 결과, 합계가 0원 이상인 데이터가 존재하지 않습니다.");
+            }
+
+            // 3. 매출 순 정렬 (내림차순)
+            processedData.sort((a, b) => b['파워컨텐츠_광고주별합계'] - a['파워컨텐츠_광고주별합계']);
+
+            // 화면에 테이블 렌더링
+            renderTable(processedData, finalCols, sumsTotal, transferCustIds, transferAcctIds);
+            
+            document.getElementById('tableContainer').style.display = 'block';
+            document.getElementById('exportBtn').style.display = 'inline-block';
+
+        } catch (error) {
+            console.error(error);
+            showError(error.message);
+        } finally {
+            document.getElementById('loadingIndicator').style.display = 'none';
+        }
+    }
+
+    // 에러 표시 함수
+    function showError(msg) {
+        const errorBox = document.getElementById('errorBox');
+        errorBox.textContent = "오류 발생: " + msg;
+        errorBox.style.display = 'block';
+    }
+
+    // 결과 테이블 HTML 렌더링
+    function renderTable(data, finalCols, sumsTotal, transferCustIds, transferAcctIds) {
+        const thead = document.getElementById('tableHead');
+        const tbody = document.getElementById('tableBody');
+        
+        thead.innerHTML = '';
+        tbody.innerHTML = '';
+
+        // 헤더 렌더링
+        const trHead = document.createElement('tr');
+        finalCols.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+
+        // 데이터 바인딩
+        data.forEach(row => {
+            const tr = document.createElement('tr');
+            
+            // 피이관 여부 체크하여 노란색 하이라이트
+            const custId = Math.floor(parseFloat(row['광고계정 CustomerID']));
+            const acctId = Math.floor(parseFloat(row['광고계정 AdAccontNo']));
+            
+            if ((!isNaN(custId) && transferCustIds.has(custId)) || 
+                (!isNaN(acctId) && transferAcctIds.has(acctId))) {
+                tr.classList.add('highlight-yellow');
+            }
+            
+            finalCols.forEach(col => {
+                const td = document.createElement('td');
+                if (typeof row[col] === 'number') {
+                    td.textContent = row[col].toLocaleString(); // 천단위 콤마
+                } else {
+                    td.textContent = row[col];
+                }
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+
+        // 마지막 세로 총합계 행
+        const trTotal = document.createElement('tr');
+        trTotal.classList.add('total-row');
+        finalCols.forEach(col => {
+            const td = document.createElement('td');
+            if (col === '에이전트ID') {
+                td.textContent = '합계';
+            } else if (sumsTotal[col] !== undefined) {
+                td.textContent = sumsTotal[col].toLocaleString();
+            } else {
+                td.textContent = '';
+            }
+            trTotal.appendChild(td);
+        });
+        tbody.appendChild(trTotal);
+    }
+    
+    // 테이블 내용을 엑셀로 추출
+    function exportExcel() {
+        const table = document.getElementById('resultTable');
+        const wb = XLSX.utils.table_to_book(table, {sheet: "파워컨텐츠 매출"});
+        XLSX.writeFile(wb, "파워컨텐츠_결과_리포트.xlsx");
+    }
+</script>
+
+</body>
+</html>
